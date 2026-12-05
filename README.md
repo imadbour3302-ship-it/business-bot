@@ -1,7 +1,17 @@
-# بوت الأعمال — منتج جاهز للبيع
+# Business Bot — ready-to-sell product
 
-بوت تيليغرام للمحلات المحلية (عيادات، مطاعم، صالونات، عقارات): يعرض الخدمات
-والأسعار، يحجز المواعيد، يجيب على الأسئلة الشائعة، ويُشعر صاحب المحل بكل حجز.
+Telegram bot for local businesses (clinics, restaurants, salons, real estate):
+shows services & prices, books appointments, answers FAQs, and notifies the
+owner of every booking.
+
+- **Instant demo** — open `demo.html` in any browser, no setup needed
+- **Zero-code per client** — edit `business.yaml` only, never touch `bot.py`
+- **Real bot in ~10 min** — `BOT_TOKEN` + `ADMIN_CHAT_ID` env vars, `python bot.py`
+
+> 🇩🇿 الوثائق العربية الكاملة في الأسفل — تشمل عرض البيع، نموذج التسعير،
+> ورسالة واتساب جاهزة للزبائن.
+
+---
 
 ## المحتويات
 
