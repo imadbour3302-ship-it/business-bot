@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ديمو — بوت خدمة العملاء</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Tahoma,sans-serif; }
+  body { background:#0e1621; min-height:100vh; display:flex; justify-content:center; }
+  .phone { width:100%; max-width:430px; min-height:100vh; background:#17212b; display:flex; flex-direction:column; }
+  .header { background:#242f3d; padding:14px 16px; display:flex; align-items:center; gap:12px; border-bottom:1px solid #0e1621; }
+  .avatar { width:42px; height:42px; border-radius:50%; background:linear-gradient(135deg,#2b5278,#4fa3e3); display:flex; align-items:center; justify-content:center; font-size:22px; }
+  .header h1 { font-size:16px; color:#fff; font-weight:600; }
+  .header p { font-size:12px; color:#7f91a4; }
+  .chat { flex:1; padding:16px 12px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; }
+  .msg { max-width:82%; padding:10px 13px; border-radius:14px; font-size:14px; line-height:1.6; white-space:pre-line; animation:pop .25s ease; }
+  @keyframes pop { from{opacity:0; transform:translateY(6px)} }
+  .bot  { background:#2b5278; color:#fff; align-self:flex-start; border-bottom-left-radius:4px; }
+  .user { background:#4fa3e3; color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; padding:10px 12px; background:#17212b; }
+  .chip { background:#242f3d; color:#6db3f2; border:1px solid #3a5a7a; padding:9px 14px; border-radius:20px; font-size:13px; cursor:pointer; transition:.15s; }
+  .chip:hover { background:#2f3d4f; transform:translateY(-1px); }
+  .banner { background:#1d2c3a; color:#8fa8bd; font-size:12px; text-align:center; padding:8px; border-top:1px solid #0e1621; }
+  .typing { align-self:flex-start; background:#2b5278; padding:10px 16px; border-radius:14px; display:none; }
+  .typing span { display:inline-block; width:7px; height:7px; background:#a9c7e0; border-radius:50%; margin:0 2px; animation:b 1s infinite; }
+  .typing span:nth-child(2){animation-delay:.15s} .typing span:nth-child(3){animation-delay:.3s}
+  @keyframes b { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+  .field-row { padding:8px 12px; }
+  input.field { width:100%; padding:11px 14px; border-radius:20px; border:1px solid #3a5a7a; background:#242f3d; color:#fff; font-size:14px; outline:none; }
+  input.field::placeholder { color:#7f91a4; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="header">
+    <div class="avatar">🦷</div>
+    <div><h1 id="bizName"></h1><p>متصل الآن • يرد خلال ثانية</p></div>
+  </div>
+  <div class="chat" id="chat"></div>
+  <div class="typing" id="typing"><span></span><span></span><span></span></div>
+  <div class="field-row" id="fieldRow" style="display:none">
+    <input class="field" id="fieldInput" placeholder="">
+  </div>
+  <div class="chips" id="chips"></div>
+  <div class="banner">✨ نموذج تفاعلي — هكذا سيجيب بوتك على زبائنك 24/7</div>
+</div>
+
+<script>
+const BIZ = {
+  name: "عيادة النور لطب الأسنان",
+  tagline: "ابتسامة صحية تبدأ من هنا",
+  phone: "+213 555 12 34 56",
+  address: "شارع ديدوش مراد، الجزائر العاصمة",
+  hours: "السبت – الخميس: 09:00 – 18:00\nالجمعة: مغلق",
+  services: [
+    {name:"كشف وتشخيص", price:"2,000 دج", d:30},
+    {name:"تنظيف الأسنان (جير)", price:"4,000 دج", d:45},
+    {name:"تبييض الأسنان", price:"15,000 دج", d:60},
+    {name:"حشوة ضوئية", price:"6,000 دج", d:40},
+    {name:"علاج عصب", price:"12,000 دج", d:60},
+    {name:"تقويم الأسنان — استشارة", price:"3,000 دج", d:30},
+  ],
+  slots: ["09:00","10:00","11:00","13:00","14:00","15:00","16:00","17:00"],
+};
+document.getElementById('bizName').textContent = BIZ.name;
+
+const chat = document.getElementById('chat'), chips = document.getElementById('chips'),
+      typing = document.getElementById('typing'),
+      fieldRow = document.getElementById('fieldRow'), fieldInput = document.getElementById('fieldInput');
+let booking = {};
+
+function bubble(text, who) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + who; d.textContent = text;
+  chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+}
+function botSay(text, delay=600) {
+  typing.style.display = 'block';
+  setTimeout(() => { typing.style.display = 'none'; bubble(text, 'bot'); }, delay);
+}
+function setChips(list) {
+  chips.innerHTML = '';
+  list.forEach(c => {
+    const b = document.createElement('button');
+    b.className = 'chip'; b.textContent = c.label;
+    b.onclick = () => c.fn(); chips.appendChild(b);
+  });
+}
+function askField2(placeholder, cb) {
+  fieldRow.style.display = 'block'; fieldInput.placeholder = placeholder;
+  fieldInput.value = ''; fieldInput.focus();
+  fieldInput.onkeydown = e => {
+    if (e.key === 'Enter' && fieldInput.value.trim()) {
+      const v = fieldInput.value.trim(); bubble(v, 'user');
+      fieldRow.style.display = 'none'; cb(v);
+    }
+  };
+}
+
+const menu = () => setChips([
+  {label:'🦷 الخدمات والأسعار', fn: showServices},
+  {label:'📅 حجز موعد', fn: startBooking},
+  {label:'🕐 أوقات العمل', fn: () => botSay('أوقات العمل:\n\n' + BIZ.hours)},
+  {label:'📍 الموقع', fn: () => botSay(`${BIZ.name}\n${BIZ.address}\n📞 ${BIZ.phone}`)},
+  {label:'💬 اسألنا', fn: () => botSay('اكتب سؤالك في الأسفل وسأجيبك فوراً 👇')},
+]);
+
+function showServices() {
+  bubble('الخدمات والأسعار', 'user');
+  botSay('خدماتنا:\n\n' + BIZ.services.map(s => `• ${s.name} — ${s.price} (${s.d} د)`).join('\n'), 700);
+}
+
+function startBooking() {
+  bubble('📅 حجز موعد', 'user');
+  booking = {};
+  botSay('اختر الخدمة:', 500);
+  setTimeout(() => setChips(BIZ.services.map(s => ({
+    label: s.name, fn: () => { booking.service = s; bubble(s.name, 'user'); pickDay(); }
+  }))), 600);
+}
+function pickDay() {
+  botSay(`اخترت: ${booking.service.name}\nاختر اليوم:`, 500);
+  const chips2 = [];
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const label = d.toLocaleDateString('ar-DZ', {weekday:'short', day:'numeric', month:'numeric'});
+    const iso = d.toISOString().slice(0,10);
+    chips2.push({label, fn: () => { booking.day = iso; bubble(label,'user'); pickSlot(); }});
+  }
+  setTimeout(() => setChips(chips2), 600);
+}
+function pickSlot() {
+  botSay('اختر الوقت:', 400);
+  setTimeout(() => setChips(BIZ.slots.map(t => ({
+    label: t, fn: () => {
+      booking.slot = t; bubble(t,'user');
+      botSay('اسمك الكامل:');
+      setTimeout(() => askField2('اكتب اسمك…', v => {
+        booking.name = v; botSay('رقم هاتفك:');
+        setTimeout(() => askField2('05xxxxxxxx', v2 => {
+          booking.phone = v2; confirmBooking();
+        }), 650);
+      }), 650);
+    }
+  }))), 500);
+}
+function confirmBooking() {
+  botSay(`تأكيد الحجز:\n\n🦷 ${booking.service.name} — ${booking.service.price}\n📅 ${booking.day} على ${booking.slot}\n👤 ${booking.name}\n📞 ${booking.phone}`, 700);
+  setTimeout(() => setChips([
+    {label:'✅ تأكيد', fn: () => {
+      bubble('✅ تأكيد','user');
+      botSay(`تم تأكيد موعدك ✅\n${booking.service.name} — ${booking.day} على ${booking.slot}\nسنتصل بك للتأكيد. شكراً ${booking.name}! 🙏`, 800);
+      setTimeout(menu, 1500);
+    }},
+    {label:'❌ إلغاء', fn: () => { bubble('❌ إلغاء','user'); botSay('أُلغي الحجز.'); setTimeout(menu, 800); }},
+  ]), 900);
+}
+
+fieldInput.addEventListener('focus', () => {});
+
+window.onload = () => {
+  botSay(`مرحباً بك في ${BIZ.name} 👋\n${BIZ.tagline}\n\nاختر ما تحتاجه:`, 800);
+  setTimeout(menu, 1400);
+};
+</script>
+</body>
+</html>
